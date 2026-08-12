@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model League {
+  id          String        @id @default(uuid())
+  name        String
+  currentYear Int           @default(2026)
+  isOnline    Boolean       @default(false)
+  teams       Team[]
+  articles    NewsArticle[]
+  createdAt   DateTime      @default(now())
+}
+
+model Team {
+  id           String        @id @default(uuid())
+  leagueId     String
+  league       League        @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  city         String
+  name         String
+  abbreviation String        @unique
+  marketSize   Int           @default(50)
+  fanPrestige  Int           @default(50)
+  players      Player[]
+  articles     NewsArticle[] @relation("TeamNews")
+
+  homeGames Game[] @relation("HomeGames")
+  awayGames Game[] @relation("AwayGames")
+}
+
+model Player {
+  id        String        @id @default(uuid())
+  teamId    String?
+  team      Team?         @relation(fields: [teamId], references: [id])
+  firstName String
+  lastName  String
+  overall   Int           @default(75)
+  potential Int           @default(80)
+  morale    Int           @default(75)
+  articles  NewsArticle[] @relation("PlayerNews")
+}
+
+enum ContentFormat {
+  ARTICLE
+  TWEET
+}
+
+enum ArticleCategory {
+  GAME_RECAP
+  GAME_RESULT
+  TRADE_RUMOR
+  CONFIRMED_TRADE
+  INJURY_REPORT
+  FREE_AGENCY
+  DRAFT
+  LOCKER_ROOM_DRAMA
+  OWNER_STATEMENT
+  PLAYER_MILESTONE
+  HISTORICAL
+  TEAM_PERFORMANCE
+}
+
+enum NewsSeverity {
+  ROUTINE
+  INTERESTING
+  SIGNIFICANT
+  MAJOR
+  BREAKING
+  HISTORIC
+}
+
+model NewsArticle {
+  id           String          @id @default(uuid())
+  leagueId     String?
+  league       League?         @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  format       ContentFormat   @default(ARTICLE)
+  category     ArticleCategory
+  headline     String
+  subheadline  String          @default("")
+  content      String          // Serves as summary/body/tweet
+  author       String          @default("League Wire")
+  authorHandle String          @default("@LeagueWire")
+  authorAvatar String          @default("https://api.dicebear.com/7.x/bottts/svg?seed=LeagueWire")
+  severity     NewsSeverity    @default(ROUTINE)
+  score        Int             @default(0)
+  tags         String[]
+  season       Int             @default(2026)
+  day          Int             @default(1)
+  publishDate  DateTime        @default(now())
+
+  // Optional link to the specific game that triggered this news
+  gameId Int?
+  game   Game? @relation(fields: [gameId], references: [id], onDelete: SetNull)
+
+  taggedTeams   Team[]   @relation("TeamNews")
+  taggedPlayers Player[] @relation("PlayerNews")
+
+  isRead Boolean @default(false)
+}
+
+model LeagueState {
+  id         Int @id @default(1)
+  currentDay Int @default(1)
+  season     Int @default(2026)
+}
+
+model Game {
+  id     Int @id @default(autoincrement())
+  season Int @default(2026)
+  day    Int // e.g. Day 1, Day 2, Day 3...
+
+  homeTeamId String
+  awayTeamId String
+
+  homeScore Int?
+  awayScore Int?
+  isPlayed  Boolean @default(false)
+
+  homeTeam Team @relation("HomeGames", fields: [homeTeamId], references: [id])
+  awayTeam Team @relation("AwayGames", fields: [awayTeamId], references: [id])
+
+  articles NewsArticle[]
+}
